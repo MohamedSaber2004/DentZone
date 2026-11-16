@@ -13,6 +13,7 @@ export type Messages = {
     scrollToTop: string
     copyErrorDetails: string
     errorDetailsCopied: string
+    close: string
   }
   nav: {
     home: string
@@ -329,7 +330,7 @@ export type Messages = {
     errAddressLine: string
     area: string
     selectArea: string
-    areaUneditable: string
+    editTextOnlyHint: string
     floor: string
     apartment: string
     preferences: string
@@ -337,7 +338,6 @@ export type Messages = {
     orderNum: string
     security: string
     changePassword: string
-    hideForm: string
     updatePassword: string
     changePasswordDesc: string
     changePasswordNote: string
@@ -358,6 +358,40 @@ export type Messages = {
     wishlistShortcut: string
     errCurrentPassword: string
     errRequired: string
+    sections: string
+    summary: string
+    memberSince: string
+    viewPhoto: string
+    viewPhotoAria: string
+    unsavedChanges: string
+    addressesDesc: string
+    addressCount: string
+  }
+  maps: {
+    title: string
+    openCta: string
+    searchLabel: string
+    searchPlaceholder: string
+    search: string
+    loading: string
+    retry: string
+    notFound: string
+    useMyLocation: string
+    locating: string
+    geolocationDenied: string
+    dragHint: string
+    notSet: string
+    coordsLabel: string
+    applyAddress: string
+    viewOnMap: string
+    openInMaps: string
+    noExactLocation: string
+    locationLocked: string
+    errMissingKey: string
+    errNetwork: string
+    errTimeout: string
+    errAuthFailure: string
+    errUnavailable: string
   }
   wishlist: {
     title: string

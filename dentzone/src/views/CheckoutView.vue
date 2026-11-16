@@ -10,6 +10,7 @@ import AppIcon from '../components/ui/AppIcon.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import AppInput from '../components/ui/AppInput.vue'
 import CheckoutAuthModal from '../components/checkout/CheckoutAuthModal.vue'
+import AddressMapPicker from '../components/address/AddressMapPicker.vue'
 import type { AddressDto, AreaDto } from '../domain/models/auth'
 import type { DeliveryTimeSlotDto } from '../domain/models/order'
 
@@ -32,6 +33,8 @@ const addressLine = ref('')
 const areaId = ref('')
 const floorNum = ref('')
 const apartmentNum = ref('')
+const latitude = ref<number | null>(null)
+const longitude = ref<number | null>(null)
 const addressFormError = ref('')
 const addressSaving = ref(false)
 
@@ -245,6 +248,8 @@ const startAddAddress = () => {
   areaId.value = ''
   floorNum.value = ''
   apartmentNum.value = ''
+  latitude.value = null
+  longitude.value = null
   addressFormError.value = ''
   showAddressForm.value = true
 }
@@ -266,6 +271,8 @@ const saveAddress = async () => {
     await addressRepository.insertAddress({
       userId: user?.id ?? '',
       addressLine: line,
+      latitude: latitude.value,
+      longitude: longitude.value,
       areaId: areaId.value ? Number(areaId.value) : null,
       floorNum: floorNum.value.trim() === '' ? null : Number(floorNum.value),
       apartmentNum: apartmentNum.value.trim() === '' ? null : Number(apartmentNum.value),
@@ -388,6 +395,8 @@ const onAuthModalSuccess = async () => {
         await addressRepository.insertAddress({
           userId: user?.id ?? '',
           addressLine: addressLine.value.trim(),
+          latitude: latitude.value,
+          longitude: longitude.value,
           areaId: areaId.value ? Number(areaId.value) : null,
           floorNum: floorNum.value.trim() === '' ? null : Number(floorNum.value),
           apartmentNum: apartmentNum.value.trim() === '' ? null : Number(apartmentNum.value),
@@ -600,6 +609,11 @@ onMounted(load)
             <!-- GUEST ADDRESS FORM -->
             <div v-if="!isAuth" class="checkout__guest-address-form">
               <AppInput v-model="addressLine" :label="t('profile.addressLine')" required />
+              <AddressMapPicker
+                v-model:latitude="latitude"
+                v-model:longitude="longitude"
+                v-model:address-line="addressLine"
+              />
               <div class="checkout__field">
                 <label class="app-input__label">{{ t('profile.area') }}</label>
                 <select v-model="areaId" class="checkout__select">
@@ -671,6 +685,11 @@ onMounted(load)
 
               <form v-if="showAddressForm" class="checkout__address-form" novalidate @submit.prevent="saveAddress">
                 <AppInput v-model="addressLine" :label="t('profile.addressLine')" required />
+                <AddressMapPicker
+                  v-model:latitude="latitude"
+                  v-model:longitude="longitude"
+                  v-model:address-line="addressLine"
+                />
                 <div class="checkout__field">
                   <label class="app-input__label">{{ t('profile.area') }}</label>
                   <select v-model="areaId" class="checkout__select">
