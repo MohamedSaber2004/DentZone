@@ -12,10 +12,13 @@ Options -Indexes
   RewriteCond %{HTTP_HOST} ^www\.dentzone\.shop$ [NC]
   RewriteRule ^(.*)$ https://dentzone.shop/$1 [L,R=301]
 
-  # 3. Handle /products route to prevent conflict with /products directory
+  # 3. Dynamic Sitemap Handler (Auto-updates with API changes)
+  RewriteRule ^sitemap\.xml$ /sitemap.php [L]
+
+  # 4. Handle /products route to prevent conflict with /products directory
   RewriteRule ^products/?$ /index.html [L]
 
-  # 4. Vue SPA fallback: if request is not an existing file, serve index.html
+  # 5. Vue SPA fallback: if request is not an existing file, serve index.html
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteRule ^(.*)$ /index.html [L]
