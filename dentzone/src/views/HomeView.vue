@@ -152,7 +152,7 @@ const promoBannerRoute = (banner: HomePromoBannerDto) => {
 // --- Offers preview (the full list lives on the /offers page) ---
 const homeLoading = computed(() => homeService.loading.value)
 const offerProducts = computed(() => homeService.offerProducts.value)
-const offerHeadline = computed(() => homeService.headline.value || t('offers.title'))
+const offerHeadline = computed(() => t('offers.title'))
 const hasOffers = computed(() => offerProducts.value.length > 0)
 
 // --- 1. Top Providers Section (Independent Endpoint /api/Users/get-top-providers) ---

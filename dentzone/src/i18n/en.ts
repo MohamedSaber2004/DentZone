@@ -126,7 +126,7 @@ export const en: Messages = {
     noPaginatedProductsDesc: 'Try adjusting your search query or supplier filter.',
   },
   offers: {
-    title: 'Special offers',
+    title: 'Black Friday',
     subtitle:
       'Every discounted product from our verified suppliers in one place — filter by supplier, search and sort to find the deal you need.',
     badge: 'Active deals',

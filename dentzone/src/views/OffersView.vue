@@ -9,7 +9,7 @@ const { homeService } = services
 
 const products = computed(() => homeService.offerProducts.value)
 const suppliers = computed(() => homeService.providers.value)
-const headline = computed(() => homeService.headline.value || t('offers.title'))
+const headline = computed(() => t('offers.title'))
 const loading = computed(() => homeService.loading.value && products.value.length === 0)
 
 onMounted(() => {
