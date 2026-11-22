@@ -56,18 +56,38 @@ export class HomeService {
 
   readonly offerProducts = computed<ProviderProductDto[]>(() => {
     const seen = new Set<string>()
-    const list: ProviderProductDto[] = []
+    const grandMedicalProducts: ProviderProductDto[] = []
+    const otherProducts: ProviderProductDto[] = []
+
     for (const section of this.offerSections.value) {
       for (const product of section.products) {
         const key = product.productPriceId || product.productId
         if (!seen.has(key)) {
           seen.add(key)
-          list.push(product)
+          if (this.isGrandMedical(product)) {
+            grandMedicalProducts.push(product)
+          } else {
+            otherProducts.push(product)
+          }
         }
       }
     }
-    return list
+    return [...grandMedicalProducts, ...otherProducts]
   })
+
+  private isGrandMedical(product: ProviderProductDto): boolean {
+    const known = product.inventoryUserId
+      ? this.providers.value.find((p) => p.id === product.inventoryUserId)
+      : null
+    const name = (known?.fullName || known?.userName || product.inventoryUserName || '')
+      .toLowerCase()
+      .replace(/[\s\-_]/g, '')
+    return (
+      name.includes('grandmedical') ||
+      name.includes('جراندميديكال') ||
+      name.includes('جراندميدكال')
+    )
+  }
 
   readonly offerSupplierIds = computed<string[]>(() => {
     const ids = new Set<string>()

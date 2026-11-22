@@ -55,6 +55,20 @@ const supplierNameOf = (product: ProviderProductDto): string => {
   return (known?.fullName || known?.userName || product.inventoryUserName || '').trim()
 }
 
+const isGrandMedicalSupplier = (name?: string | null): boolean => {
+  if (!name) return false
+  const normalized = name.toLowerCase().replace(/[\s\-_]/g, '')
+  return (
+    normalized.includes('grandmedical') ||
+    normalized.includes('جراندميديكال') ||
+    normalized.includes('جراندميدكال')
+  )
+}
+
+const isGrandMedicalProduct = (product: ProviderProductDto): boolean => {
+  return isGrandMedicalSupplier(supplierNameOf(product)) || isGrandMedicalSupplier(product.inventoryUserName)
+}
+
 const supplierTabs = computed(() => {
   const tabs: { id: string; name: string; image: string; count: number }[] = []
   const index = new Map<string, number>()
@@ -73,6 +87,15 @@ const supplierTabs = computed(() => {
       if (!tab.image) tab.image = supplierMap.value.get(id)?.profileImage ?? ''
     }
   }
+
+  // Ensure Grand Medical tab is always placed first among supplier tabs
+  tabs.sort((a, b) => {
+    const aIsGrand = isGrandMedicalSupplier(a.name)
+    const bIsGrand = isGrandMedicalSupplier(b.name)
+    if (aIsGrand && !bIsGrand) return -1
+    if (!aIsGrand && bIsGrand) return 1
+    return 0
+  })
 
   return tabs
 })
@@ -116,7 +139,15 @@ const filteredProducts = computed<ProviderProductDto[]>(() => {
   if (sortBy.value === 'price-desc') {
     return [...list].sort((a, b) => b.effectiveSalesPrice - a.effectiveSalesPrice)
   }
-  return list
+
+  // When sortBy === 'default', ensure Grand Medical offers are always displayed first
+  return [...list].sort((a, b) => {
+    const aIsGrand = isGrandMedicalProduct(a)
+    const bIsGrand = isGrandMedicalProduct(b)
+    if (aIsGrand && !bIsGrand) return -1
+    if (!aIsGrand && bIsGrand) return 1
+    return 0
+  })
 })
 
 const hasActiveFilters = computed(() => search.value.trim().length > 0 || supplierId.value !== ALL_SUPPLIERS)
