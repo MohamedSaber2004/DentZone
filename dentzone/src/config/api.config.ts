@@ -104,6 +104,7 @@ export const CART_ROUTES = {
 export const ORDER_ROUTES = {
   getLimitsOrder: `${base}/Orders/get-limits-order`,
   deliveryTimeSlots: (day: number) => `${base}/DeliveryTimeSlots?day=${day}`,
+  availableCoupons: (orderTotal: number) => `${base}/Coupons/available?orderTotal=${orderTotal}`,
   applyCoupon: `${base}/Coupons/apply`,
   shippingFees: (addressId: string) => `${base}/Address/GetShippingFess/${addressId}`,
   create: `${base}/Orders`,

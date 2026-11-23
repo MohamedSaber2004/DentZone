@@ -12,7 +12,7 @@ import AppInput from '../components/ui/AppInput.vue'
 import CheckoutAuthModal from '../components/checkout/CheckoutAuthModal.vue'
 import AddressMapPicker from '../components/address/AddressMapPicker.vue'
 import type { AddressDto, AreaDto } from '../domain/models/auth'
-import type { DeliveryTimeSlotDto } from '../domain/models/order'
+import type { AvailableCouponDto, DeliveryTimeSlotDto } from '../domain/models/order'
 
 const router = useRouter()
 
@@ -42,6 +42,13 @@ const couponCode = ref('')
 const couponBusy = ref(false)
 const couponError = ref('')
 const couponApplied = ref<{ code: string; discount: number } | null>(null)
+
+const availableCoupons = ref<AvailableCouponDto[]>([])
+const couponsLoading = ref(true)
+const couponsError = ref(false)
+const couponCardBusyCode = ref('')
+const couponCardError = ref('')
+const copiedCode = ref('')
 
 const deliveryDay = ref<number | null>(null)
 const slots = ref<DeliveryTimeSlotDto[]>([])
@@ -302,9 +309,94 @@ const selectAddress = async (id: string) => {
   }
 }
 
+const formatNumber = (value: number) =>
+  value.toLocaleString(locale.value === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 2 })
+
+const couponHeadline = (coupon: AvailableCouponDto) =>
+  coupon.discountType === 'percentage'
+    ? t('checkout.couponPercentOff', { value: formatNumber(coupon.discountValue) })
+    : t('checkout.couponAmountOff', {
+        amount: `${formatPrice(coupon.discountValue)} ${t('products.currency')}`,
+      })
+
+const couponCapLabel = (coupon: AvailableCouponDto) =>
+  coupon.discountType === 'percentage' && coupon.maximumDiscountAmount
+    ? t('checkout.couponUpTo', {
+        amount: `${formatPrice(coupon.maximumDiscountAmount)} ${t('products.currency')}`,
+      })
+    : ''
+
+const couponMinLabel = (coupon: AvailableCouponDto) =>
+  coupon.minimumOrderAmount
+    ? t('checkout.couponMinOrder', {
+        amount: `${formatPrice(coupon.minimumOrderAmount)} ${t('products.currency')}`,
+      })
+    : ''
+
+const couponExpiryLabel = (coupon: AvailableCouponDto) => {
+  const date = new Date(coupon.endDate)
+  if (Number.isNaN(date.getTime())) return ''
+  const includeYear = date.getFullYear() !== new Date().getFullYear()
+  const formatted = date.toLocaleDateString(locale.value === 'ar' ? 'ar-EG' : 'en-US', {
+    day: 'numeric',
+    month: 'long',
+    ...(includeYear ? { year: 'numeric' } : {}),
+  })
+  return t('checkout.couponValidUntil', { date: formatted })
+}
+
+const isCouponApplied = (coupon: AvailableCouponDto) =>
+  !!couponApplied.value &&
+  couponApplied.value.code.trim().toLowerCase() === coupon.code.trim().toLowerCase()
+
+const loadAvailableCoupons = async () => {
+  couponsLoading.value = true
+  couponsError.value = false
+  try {
+    availableCoupons.value = await orderRepository.getAvailableCoupons(productsCost.value)
+  } catch {
+    couponsError.value = true
+  } finally {
+    couponsLoading.value = false
+  }
+}
+
+let copiedTimeout: ReturnType<typeof setTimeout> | undefined
+
+const copyCouponCode = async (code: string) => {
+  try {
+    await navigator.clipboard.writeText(code)
+  } catch {
+    return
+  }
+  copiedCode.value = code
+  if (copiedTimeout) clearTimeout(copiedTimeout)
+  copiedTimeout = setTimeout(() => {
+    if (copiedCode.value === code) copiedCode.value = ''
+  }, 2000)
+}
+
+const applyCouponFromCard = async (coupon: AvailableCouponDto) => {
+  if (couponBusy.value || couponCardBusyCode.value || isCouponApplied(coupon)) return
+  couponCardBusyCode.value = coupon.code
+  couponCardError.value = ''
+  couponError.value = ''
+  try {
+    const response = await orderRepository.applyCoupon({ code: coupon.code, amount: productsCost.value })
+    const parsed = parseCouponDiscount(response)
+    if (parsed === null) throw new Error('Unrecognized coupon response')
+    couponApplied.value = { code: coupon.code, discount: parsed }
+    couponCode.value = ''
+  } catch {
+    couponCardError.value = t('checkout.couponError')
+  } finally {
+    couponCardBusyCode.value = ''
+  }
+}
+
 const applyCoupon = async () => {
   const code = couponCode.value.trim()
-  if (!code || couponBusy.value) return
+  if (!code || couponBusy.value || couponCardBusyCode.value) return
   couponBusy.value = true
   couponError.value = ''
   try {
@@ -313,6 +405,7 @@ const applyCoupon = async () => {
     if (parsed === null) throw new Error('Unrecognized coupon response')
     couponApplied.value = { code, discount: parsed }
     couponCode.value = ''
+    couponCardError.value = ''
   } catch {
     couponError.value = t('checkout.couponError')
   } finally {
@@ -323,6 +416,7 @@ const applyCoupon = async () => {
 const removeCoupon = () => {
   couponApplied.value = null
   couponError.value = ''
+  couponCardError.value = ''
 }
 
 const parseCouponDiscount = (response: unknown): number | null => {
@@ -482,6 +576,7 @@ const load = async () => {
     }
 
     void loadVendorsStatus()
+    void loadAvailableCoupons()
     if (authService.isAuthenticated) {
       try {
         const limits = await orderRepository.getOrderLimits()
@@ -854,38 +949,141 @@ onMounted(load)
           </section>
         </div>
 
-        <aside class="checkout__summary">
-          <h2 class="checkout__summary-title">{{ t('summary.total') }}</h2>
-          <div class="checkout__summary-row">
-            <span>{{ t('summary.items', { count: itemsCount }) }}</span>
-            <strong>{{ formatPrice(productsCost) }} {{ t('products.currency') }}</strong>
+        <aside class="checkout__aside">
+          <section class="checkout__coupons" :aria-label="t('checkout.couponsTitle')">
+            <div class="checkout__coupons-head">
+              <span class="checkout__coupons-icon"><AppIcon name="sparkles" :size="15" /></span>
+              <div class="checkout__coupons-heading">
+                <h2 class="checkout__coupons-title">{{ t('checkout.couponsTitle') }}</h2>
+                <p class="checkout__coupons-subtitle">{{ t('checkout.couponsSubtitle') }}</p>
+              </div>
+              <span v-if="availableCoupons.length" class="checkout__coupons-count">{{ availableCoupons.length }}</span>
+            </div>
+
+            <div v-if="couponsLoading" class="checkout__coupons-list" role="status" :aria-label="t('common.loading')">
+              <div v-for="n in 2" :key="n" class="checkout__coupon-card checkout__coupon-card--skeleton">
+                <span class="skeleton checkout__coupon-skel-line checkout__coupon-skel-line--value" />
+                <span class="skeleton checkout__coupon-skel-line checkout__coupon-skel-line--code" />
+                <span class="skeleton checkout__coupon-skel-line checkout__coupon-skel-line--meta" />
+                <span class="skeleton checkout__coupon-skel-btn" />
+              </div>
+            </div>
+
+            <div v-else-if="couponsError" class="checkout__coupons-state" role="alert">
+              <AppIcon name="alert-circle" :size="15" />
+              <span>{{ t('checkout.couponsError') }}</span>
+              <button type="button" class="checkout__retry" @click="loadAvailableCoupons">
+                <AppIcon name="refresh" :size="13" />
+                {{ t('categories.retry') }}
+              </button>
+            </div>
+
+            <p v-else-if="availableCoupons.length === 0" class="checkout__coupons-empty">
+              {{ t('checkout.couponsEmpty') }}
+            </p>
+
+            <ul v-else class="checkout__coupons-list">
+              <li
+                v-for="coupon in availableCoupons"
+                :key="coupon.id"
+                class="checkout__coupon-card"
+                :class="{ 'checkout__coupon-card--applied': isCouponApplied(coupon) }"
+              >
+                <div class="checkout__coupon-top">
+                  <div class="checkout__coupon-value">
+                    <strong>{{ couponHeadline(coupon) }}</strong>
+                    <span v-if="couponCapLabel(coupon)" class="checkout__coupon-cap">{{ couponCapLabel(coupon) }}</span>
+                  </div>
+                  <span v-if="isCouponApplied(coupon)" class="checkout__coupon-badge">
+                    <AppIcon name="check" :size="11" />
+                    {{ t('checkout.couponAppliedBadge') }}
+                  </span>
+                </div>
+
+                <p v-if="coupon.description" class="checkout__coupon-desc" dir="auto">{{ coupon.description }}</p>
+
+                <div class="checkout__coupon-code-row">
+                  <span class="checkout__coupon-code" dir="ltr">{{ coupon.code }}</span>
+                  <button
+                    type="button"
+                    class="checkout__coupon-copy"
+                    :aria-label="t('checkout.couponCopy')"
+                    @click="copyCouponCode(coupon.code)"
+                  >
+                    <AppIcon :name="copiedCode === coupon.code ? 'check' : 'copy'" :size="12" />
+                    {{ copiedCode === coupon.code ? t('checkout.couponCopied') : t('checkout.couponCopy') }}
+                  </button>
+                </div>
+
+                <div class="checkout__coupon-meta">
+                  <span v-if="couponMinLabel(coupon)" class="checkout__coupon-meta-item">
+                    <AppIcon name="box" :size="12" />
+                    {{ couponMinLabel(coupon) }}
+                  </span>
+                  <span v-if="couponExpiryLabel(coupon)" class="checkout__coupon-meta-item">
+                    <AppIcon name="clock" :size="12" />
+                    {{ couponExpiryLabel(coupon) }}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  class="checkout__coupon-apply"
+                  :disabled="!!couponCardBusyCode || isCouponApplied(coupon)"
+                  @click="applyCouponFromCard(coupon)"
+                >
+                  <AppIcon v-if="couponCardBusyCode === coupon.code" name="refresh" :size="13" class="checkout__spinner" />
+                  <AppIcon v-else-if="isCouponApplied(coupon)" name="check-circle" :size="13" />
+                  {{
+                    couponCardBusyCode === coupon.code
+                      ? t('checkout.couponApplying')
+                      : isCouponApplied(coupon)
+                        ? t('checkout.couponAppliedBadge')
+                        : t('checkout.apply')
+                  }}
+                </button>
+              </li>
+            </ul>
+
+            <p v-if="couponCardError" class="checkout__error checkout__coupons-error" role="alert">
+              <AppIcon name="alert-circle" :size="15" />
+              {{ couponCardError }}
+            </p>
+          </section>
+
+          <div class="checkout__summary">
+            <h2 class="checkout__summary-title">{{ t('summary.total') }}</h2>
+            <div class="checkout__summary-row">
+              <span>{{ t('summary.items', { count: itemsCount }) }}</span>
+              <strong>{{ formatPrice(productsCost) }} {{ t('products.currency') }}</strong>
+            </div>
+            <div class="checkout__summary-row checkout__summary-row--discount">
+              <span>{{ t('summary.discount') }}</span>
+              <strong>{{ discount > 0 ? '-' : '' }}{{ formatPrice(discount) }} {{ t('products.currency') }}</strong>
+            </div>
+            <div class="checkout__summary-row">
+              <span>{{ t('checkout.deliveryFees') }}</span>
+              <strong v-if="feesLoading"><span class="skeleton checkout__fees-skeleton" /></strong>
+              <strong v-else-if="shippingFee !== null">{{ formatPrice(shippingFee) }} {{ t('products.currency') }}</strong>
+              <strong v-else class="checkout__summary-muted">{{ t('checkout.selectAddressForFees') }}</strong>
+            </div>
+            <div class="checkout__summary-row checkout__summary-row--total">
+              <span>{{ t('summary.total') }}</span>
+              <strong>{{ formatPrice(total) }} {{ t('products.currency') }}</strong>
+            </div>
+            <AppButton
+              variant="primary"
+              class="checkout__confirm"
+              :disabled="!canConfirm"
+              @click="confirmOrder"
+            >
+              <AppIcon v-if="placing" name="refresh" :size="16" class="checkout__spinner" />
+              {{ placing ? t('checkout.placing') : t('checkout.confirm') }}
+            </AppButton>
+            <p v-if="!canConfirm && !placing" class="checkout__confirm-hint">
+              {{ t('checkout.missingSelection') }}
+            </p>
           </div>
-          <div class="checkout__summary-row checkout__summary-row--discount">
-            <span>{{ t('summary.discount') }}</span>
-            <strong>{{ discount > 0 ? '-' : '' }}{{ formatPrice(discount) }} {{ t('products.currency') }}</strong>
-          </div>
-          <div class="checkout__summary-row">
-            <span>{{ t('checkout.deliveryFees') }}</span>
-            <strong v-if="feesLoading"><span class="skeleton checkout__fees-skeleton" /></strong>
-            <strong v-else-if="shippingFee !== null">{{ formatPrice(shippingFee) }} {{ t('products.currency') }}</strong>
-            <strong v-else class="checkout__summary-muted">{{ t('checkout.selectAddressForFees') }}</strong>
-          </div>
-          <div class="checkout__summary-row checkout__summary-row--total">
-            <span>{{ t('summary.total') }}</span>
-            <strong>{{ formatPrice(total) }} {{ t('products.currency') }}</strong>
-          </div>
-          <AppButton
-            variant="primary"
-            class="checkout__confirm"
-            :disabled="!canConfirm"
-            @click="confirmOrder"
-          >
-            <AppIcon v-if="placing" name="refresh" :size="16" class="checkout__spinner" />
-            {{ placing ? t('checkout.placing') : t('checkout.confirm') }}
-          </AppButton>
-          <p v-if="!canConfirm && !placing" class="checkout__confirm-hint">
-            {{ t('checkout.missingSelection') }}
-          </p>
         </aside>
       </div>
     </template>
@@ -1516,6 +1714,280 @@ onMounted(load)
   border-color: var(--dz-primary);
 }
 
+.checkout__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.checkout__coupons {
+  padding: 1rem;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  background: linear-gradient(165deg, var(--dz-gold-faint), var(--dz-surface) 60%);
+}
+
+.checkout__coupons-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+
+.checkout__coupons-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: var(--dz-radius-full);
+  background: var(--dz-gold-soft);
+  color: var(--dz-gold-strong);
+}
+
+.checkout__coupons-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.checkout__coupons-title {
+  font-family: var(--dz-font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.checkout__coupons-subtitle {
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--dz-muted);
+}
+
+.checkout__coupons-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding-inline: 0.4rem;
+  border-radius: var(--dz-radius-full);
+  background: var(--dz-gold);
+  color: var(--dz-on-gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.checkout__coupons-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.checkout__coupon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0.8rem;
+  border: 1px dashed var(--dz-gold);
+  border-radius: var(--dz-radius);
+  background: var(--dz-surface);
+  box-shadow: var(--dz-shadow-sm);
+}
+
+.checkout__coupon-card--applied {
+  border-style: solid;
+  border-color: var(--dz-success);
+  background: var(--dz-success-soft);
+}
+
+.checkout__coupon-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.checkout__coupon-value {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.checkout__coupon-value strong {
+  font-family: var(--dz-font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--dz-gold-strong);
+}
+
+.checkout__coupon-cap {
+  font-size: 0.72rem;
+  color: var(--dz-muted);
+}
+
+.checkout__coupon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--dz-radius-full);
+  background: var(--dz-success);
+  color: var(--dz-white);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.checkout__coupon-desc {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--dz-ink-soft);
+}
+
+.checkout__coupon-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--dz-border-strong);
+}
+
+.checkout__coupon-code {
+  font-family: var(--dz-font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.22rem 0.5rem;
+  border-radius: var(--dz-radius-sm);
+  background: var(--dz-surface-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checkout__coupon-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding: 0.2rem 0.4rem;
+  border-radius: var(--dz-radius-sm);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--dz-primary-strong);
+  transition: background-color 0.2s;
+}
+
+.checkout__coupon-copy:hover {
+  background: var(--dz-primary-faint);
+}
+
+.checkout__coupon-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.checkout__coupon-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--dz-muted);
+}
+
+.checkout__coupon-meta-item svg {
+  flex-shrink: 0;
+}
+
+.checkout__coupon-apply {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--dz-radius-full);
+  background: var(--dz-primary);
+  color: var(--dz-on-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.checkout__coupon-apply:hover:not(:disabled) {
+  background: var(--dz-primary-strong);
+}
+
+.checkout__coupon-apply:disabled {
+  cursor: default;
+}
+
+.checkout__coupon-card--applied .checkout__coupon-apply {
+  background: transparent;
+  color: var(--dz-success);
+}
+
+.checkout__coupons-empty {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--dz-muted);
+}
+
+.checkout__coupons-state {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--dz-muted);
+}
+
+.checkout__coupons-error {
+  margin-top: 0.6rem;
+}
+
+.checkout__coupon-card--skeleton {
+  border-style: solid;
+  border-color: var(--dz-border);
+}
+
+.checkout__coupon-skel-line {
+  height: 0.8rem;
+}
+
+.checkout__coupon-skel-line--value {
+  width: 55%;
+  height: 1rem;
+}
+
+.checkout__coupon-skel-line--code {
+  width: 45%;
+}
+
+.checkout__coupon-skel-line--meta {
+  width: 70%;
+}
+
+.checkout__coupon-skel-btn {
+  height: 2rem;
+  width: 100%;
+  border-radius: var(--dz-radius-full);
+}
+
 .checkout__summary {
   position: sticky;
   top: calc(var(--dz-header-height) + 1rem);
@@ -1643,6 +2115,10 @@ onMounted(load)
 
   .checkout__summary {
     position: static;
+  }
+
+  .checkout__coupons-list {
+    max-height: none;
   }
 }
 

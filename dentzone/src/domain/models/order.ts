@@ -16,6 +16,17 @@ export interface ApplyCouponDto {
   amount: number
 }
 
+export interface AvailableCouponDto {
+  id: string
+  code: string
+  description?: string | null
+  discountType: string
+  discountValue: number
+  minimumOrderAmount?: number | null
+  maximumDiscountAmount?: number | null
+  endDate: string
+}
+
 export interface CreateOrderParams {
   addresssId: string
   deliveryDate: number

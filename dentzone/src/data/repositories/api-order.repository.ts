@@ -1,5 +1,12 @@
 import type { OrderRepository } from '../../domain/ports/order-repository'
-import type { ApplyCouponDto, CreateOrderParams, DeliveryTimeSlotDto, GroupedOrderDto, OrderLimitDto } from '../../domain/models/order'
+import type {
+  ApplyCouponDto,
+  AvailableCouponDto,
+  CreateOrderParams,
+  DeliveryTimeSlotDto,
+  GroupedOrderDto,
+  OrderLimitDto,
+} from '../../domain/models/order'
 import { ORDER_ROUTES } from '../../config/api.config'
 import type { HttpClient } from '../../infrastructure/http/http-client'
 
@@ -39,6 +46,14 @@ export class ApiOrderRepository implements OrderRepository {
     )
     if (Array.isArray(result)) return result
     return result?.value ?? []
+  }
+
+  async getAvailableCoupons(orderTotal: number): Promise<AvailableCouponDto[]> {
+    const result = await this.http.get<AvailableCouponDto[] | null>(
+      ORDER_ROUTES.availableCoupons(orderTotal),
+      { showFeedback: false },
+    )
+    return Array.isArray(result) ? result : []
   }
 
   applyCoupon(dto: ApplyCouponDto): Promise<unknown> {

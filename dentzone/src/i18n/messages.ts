@@ -562,6 +562,19 @@ export type Messages = {
     errPhoneRequired: string
     errNameRequired: string
     guestAddressTitle: string
+    couponsTitle: string
+    couponsSubtitle: string
+    couponsEmpty: string
+    couponsError: string
+    couponPercentOff: string
+    couponAmountOff: string
+    couponUpTo: string
+    couponMinOrder: string
+    couponValidUntil: string
+    couponCopy: string
+    couponCopied: string
+    couponApplying: string
+    couponAppliedBadge: string
   }
   footer: {
     newsletterTitle: string
