@@ -562,6 +562,7 @@ export type Messages = {
     errPhoneRequired: string
     errNameRequired: string
     guestAddressTitle: string
+    guestLoginHint: string
     couponsTitle: string
     couponsSubtitle: string
     couponsEmpty: string

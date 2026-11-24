@@ -575,6 +575,7 @@ export const ar: Messages = {
     errPhoneRequired: 'يرجى إدخال رقم الهاتف.',
     errNameRequired: 'يرجى إدخال الاسم بالكامل.',
     guestAddressTitle: 'أدخل عنوان التوصيل',
+    guestLoginHint: 'معاك حساب؟ سجّل دخولك واستخدم عناوينك المحفوظة.',
     couponsTitle: 'كوبونات متاحة ليك',
     couponsSubtitle: 'طبّق كود واستفيد بخصم على أوردرك.',
     couponsEmpty: 'لا توجد كوبونات متاحة لسلة الشراء الحالية حالياً.',

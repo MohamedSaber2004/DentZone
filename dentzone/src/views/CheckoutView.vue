@@ -82,6 +82,7 @@ const total = computed(() =>
 )
 
 const showAuthModal = ref(false)
+const authModalIntent = ref<'checkout' | 'login'>('checkout')
 const isAuth = computed(() => authService.isAuthenticated)
 
 const isGuestAddressValid = computed(
@@ -457,9 +458,15 @@ watch(
   { immediate: true },
 )
 
+const openAuthForLogin = () => {
+  authModalIntent.value = 'login'
+  showAuthModal.value = true
+}
+
 const confirmOrder = async () => {
   if (!canConfirm.value) return
   if (!isAuth.value) {
+    authModalIntent.value = 'checkout'
     showAuthModal.value = true
     return
   }
@@ -513,6 +520,17 @@ const onAuthModalSuccess = async () => {
   } catch {
     placing.value = false
   }
+}
+
+const onAuthSuccess = async () => {
+  if (authModalIntent.value === 'login') {
+    showAuthModal.value = false
+    await cartService.syncGuestCartToServer()
+    await cartService.refresh()
+    await loadAddresses()
+    return
+  }
+  await onAuthModalSuccess()
 }
 
 const executeOrderPlacement = async (targetAddressId: string) => {
@@ -703,6 +721,10 @@ onMounted(load)
 
             <!-- GUEST ADDRESS FORM -->
             <div v-if="!isAuth" class="checkout__guest-address-form">
+              <button type="button" class="checkout__guest-login" @click="openAuthForLogin">
+                <AppIcon name="user" :size="16" />
+                <span>{{ t('checkout.guestLoginHint') }}</span>
+              </button>
               <AppInput v-model="addressLine" :label="t('profile.addressLine')" required />
               <AddressMapPicker
                 v-model:latitude="latitude"
@@ -1093,7 +1115,7 @@ onMounted(load)
       :area-id="areaId ? Number(areaId) : undefined"
       :address-line="addressLine.trim() || undefined"
       @close="showAuthModal = false"
-      @success="onAuthModalSuccess"
+      @success="onAuthSuccess"
     />
   </div>
 </template>
@@ -1103,6 +1125,23 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
+}
+.checkout__guest-login {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--dz-primary-soft);
+  border-radius: var(--dz-radius);
+  background: var(--dz-primary-faint);
+  color: var(--dz-primary-strong);
+  font-size: 0.83rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.checkout__guest-login:hover {
+  border-color: var(--dz-primary);
 }
 .page__head {
   display: flex;

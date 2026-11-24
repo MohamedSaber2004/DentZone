@@ -575,6 +575,7 @@ export const en: Messages = {
     errPhoneRequired: 'Please enter your phone number.',
     errNameRequired: 'Please enter your full name.',
     guestAddressTitle: 'Enter Delivery Address',
+    guestLoginHint: 'Have an account? Sign in to use your saved addresses.',
     couponsTitle: 'Coupons available for you',
     couponsSubtitle: 'Apply a code and save on this order.',
     couponsEmpty: 'No coupons available for your current cart right now.',
