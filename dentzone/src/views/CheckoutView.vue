@@ -67,6 +67,7 @@ const parseTimeToMinutes = (value: string): number | null => {
 
 const note = ref('')
 const placing = ref(false)
+const placementError = ref('')
 const placed = ref(false)
 const orderNumber = ref<string | null>(null)
 
@@ -85,8 +86,15 @@ const showAuthModal = ref(false)
 const authModalIntent = ref<'checkout' | 'login'>('checkout')
 const isAuth = computed(() => authService.isAuthenticated)
 
+const addressHasLocation = (address: AddressDto) =>
+  address.latitude != null && address.longitude != null
+
 const isGuestAddressValid = computed(
-  () => !!addressLine.value.trim() && !!areaId.value,
+  () =>
+    !!addressLine.value.trim() &&
+    !!areaId.value &&
+    latitude.value !== null &&
+    longitude.value !== null,
 )
 
 const availableSlots = computed(() => {
@@ -108,13 +116,38 @@ const selectedSlot = computed(
   () => availableSlots.value.find((slot) => slot.id === selectedSlotId.value) ?? null,
 )
 
+const selectedAddress = computed(
+  () => addresses.value.find((address) => address.id === selectedAddressId.value) ?? null,
+)
+
+const confirmHint = computed(() => {
+  if (isAuth.value) {
+    if (selectedAddress.value && !addressHasLocation(selectedAddress.value)) {
+      return t('checkout.errAddressLocationRequired')
+    }
+    return t('checkout.missingSelection')
+  }
+  if (
+    !!addressLine.value.trim() &&
+    !!areaId.value &&
+    (latitude.value === null || longitude.value === null)
+  ) {
+    return t('checkout.errLocationRequired')
+  }
+  return t('checkout.missingSelection')
+})
+
 const canConfirm = computed(() => {
   if (placing.value) return false
   if (!deliveryDay.value || !selectedSlot.value) return false
   if (isAuth.value) {
-    return !!selectedAddressId.value
+    return !!selectedAddress.value && addressHasLocation(selectedAddress.value)
   }
   return isGuestAddressValid.value
+})
+
+watch([selectedAddressId, addressLine, areaId, latitude, longitude], () => {
+  placementError.value = ''
 })
 
 watch(areaId, (id) => {
@@ -272,6 +305,10 @@ const saveAddress = async () => {
   const line = addressLine.value.trim()
   if (!line) {
     addressFormError.value = t('profile.errAddressLine')
+    return
+  }
+  if (latitude.value === null || longitude.value === null) {
+    addressFormError.value = t('checkout.errLocationRequired')
     return
   }
   addressSaving.value = true
@@ -488,7 +525,9 @@ const onAuthModalSuccess = async () => {
 
     if (!targetAddressId && addressLine.value.trim()) {
       const existingMatch = addresses.value.find(
-        (a) => a.addressLine.trim().toLowerCase() === addressLine.value.trim().toLowerCase(),
+        (a) =>
+          a.addressLine.trim().toLowerCase() === addressLine.value.trim().toLowerCase() &&
+          addressHasLocation(a),
       )
       if (existingMatch) {
         targetAddressId = existingMatch.id
@@ -508,12 +547,15 @@ const onAuthModalSuccess = async () => {
       }
     }
 
-    if (!targetAddressId && addresses.value.length > 0) {
-      targetAddressId = addresses.value[0]?.id ?? ''
+    if (!targetAddressId) {
+      const firstLocated = addresses.value.find(addressHasLocation)
+      if (firstLocated) targetAddressId = firstLocated.id
     }
 
     if (!targetAddressId) {
-      throw new Error('Failed to create or resolve address')
+      placementError.value = t('checkout.errAddressLocationRequired')
+      placing.value = false
+      return
     }
 
     await executeOrderPlacement(targetAddressId)
@@ -534,6 +576,13 @@ const onAuthSuccess = async () => {
 }
 
 const executeOrderPlacement = async (targetAddressId: string) => {
+  const target = addresses.value.find((address) => address.id === targetAddressId)
+  if (!target || !addressHasLocation(target)) {
+    placementError.value = t('checkout.errAddressLocationRequired')
+    placing.value = false
+    return
+  }
+  placementError.value = ''
   placing.value = true
   pushDataLayer('dz_begin_checkout', {
     currency: SITE_CURRENCY,
@@ -787,6 +836,10 @@ onMounted(load)
                       {{ address.area?.name ?? '—' }}
                       <template v-if="address.floorNum != null"> · {{ t('profile.floor') }}: {{ address.floorNum }}</template>
                       <template v-if="address.apartmentNum != null"> · {{ t('profile.apartment') }}: {{ address.apartmentNum }}</template>
+                    </span>
+                    <span v-if="!addressHasLocation(address)" class="checkout__address-warning">
+                      <AppIcon name="alert-circle" :size="12" />
+                      {{ t('maps.noExactLocation') }}
                     </span>
                   </span>
                   <span v-if="feesLoading && selectedAddressId === address.id" class="checkout__fees-loading">
@@ -1103,7 +1156,11 @@ onMounted(load)
               {{ placing ? t('checkout.placing') : t('checkout.confirm') }}
             </AppButton>
             <p v-if="!canConfirm && !placing" class="checkout__confirm-hint">
-              {{ t('checkout.missingSelection') }}
+              {{ confirmHint }}
+            </p>
+            <p v-if="placementError" class="checkout__error checkout__confirm-error" role="alert">
+              <AppIcon name="alert-circle" :size="15" />
+              {{ placementError }}
             </p>
           </div>
         </aside>
@@ -1438,6 +1495,15 @@ onMounted(load)
 .checkout__address-meta {
   font-size: 0.78rem;
   color: var(--dz-muted);
+}
+
+.checkout__address-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--dz-warning);
 }
 
 .checkout__fees-loading {
@@ -2091,6 +2157,12 @@ onMounted(load)
 .checkout__confirm-hint {
   font-size: 0.78rem;
   color: var(--dz-muted);
+  text-align: center;
+}
+
+.checkout__confirm-error {
+  margin-top: 0.45rem;
+  justify-content: center;
   text-align: center;
 }
 

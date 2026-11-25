@@ -544,6 +544,8 @@ export type Messages = {
     placing: string
     confirm: string
     missingSelection: string
+    errLocationRequired: string
+    errAddressLocationRequired: string
     successTitle: string
     successDesc: string
     orderNumber: string

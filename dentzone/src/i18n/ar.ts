@@ -557,6 +557,9 @@ export const ar: Messages = {
     placing: 'جارٍ إرسال الطلب…',
     confirm: 'تأكيد الطلب',
     missingSelection: 'اختر العنوان وموعد التوصيل والوقت للمتابعة',
+    errLocationRequired: 'حدد موقع التوصيل على الخريطة للمتابعة.',
+    errAddressLocationRequired:
+      'العنوان المحدد لا يحتوي على موقع على الخريطة. أضف عنواناً جديداً وحدد موقعه للمتابعة.',
     successTitle: 'تم إرسال طلبك بنجاح!',
     successDesc: 'سنتواصل معك لتأكيد موعد التوصيل. ادفع نقداً عند وصول طلبك.',
     orderNumber: 'رقم الطلب',

@@ -557,6 +557,9 @@ export const en: Messages = {
     placing: 'Placing order…',
     confirm: 'Confirm order',
     missingSelection: 'Select an address, delivery day and time to continue',
+    errLocationRequired: 'Pick your delivery location on the map to continue.',
+    errAddressLocationRequired:
+      'The selected address has no map location. Add a new address and pick its location to continue.',
     successTitle: 'Order placed successfully!',
     successDesc: 'We will contact you to confirm the delivery time. Pay in cash when your order arrives.',
     orderNumber: 'Order number',
