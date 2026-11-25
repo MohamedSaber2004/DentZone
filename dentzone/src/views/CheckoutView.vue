@@ -6,6 +6,7 @@ import { addressRepository, cartService, orderRepository, authService, homeRepos
 import { API_LANG } from '../config/api.config'
 import { SITE_CURRENCY } from '../config/site.config'
 import { pushDataLayer } from '../infrastructure/analytics/data-layer'
+import { ApiError } from '../infrastructure/http/api-error'
 import AppIcon from '../components/ui/AppIcon.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import AppInput from '../components/ui/AppInput.vue'
@@ -13,6 +14,20 @@ import CheckoutAuthModal from '../components/checkout/CheckoutAuthModal.vue'
 import AddressMapPicker from '../components/address/AddressMapPicker.vue'
 import type { AddressDto, AreaDto } from '../domain/models/auth'
 import type { AvailableCouponDto, DeliveryTimeSlotDto } from '../domain/models/order'
+
+const GUEST_CHECKOUT_DRAFT_KEY = 'dz_guest_checkout_draft'
+
+interface GuestCheckoutDraft {
+  addressLine?: string
+  areaId?: string | number | null
+  latitude?: number | null
+  longitude?: number | null
+  floorNum?: string | number | null
+  apartmentNum?: string | number | null
+  deliveryDay?: number | null
+  slotId?: string | null
+  note?: string | null
+}
 
 const router = useRouter()
 
@@ -146,7 +161,167 @@ const canConfirm = computed(() => {
   return isGuestAddressValid.value
 })
 
-watch([selectedAddressId, addressLine, areaId, latitude, longitude], () => {
+const saveGuestDraft = () => {
+  if (isAuth.value) return
+  const draft: GuestCheckoutDraft = {
+    addressLine: addressLine.value,
+    areaId: areaId.value,
+    latitude: latitude.value,
+    longitude: longitude.value,
+    floorNum: floorNum.value,
+    apartmentNum: apartmentNum.value,
+    deliveryDay: deliveryDay.value,
+    slotId: selectedSlotId.value,
+    note: note.value,
+  }
+  try {
+    sessionStorage.setItem(GUEST_CHECKOUT_DRAFT_KEY, JSON.stringify(draft))
+  } catch {
+    // ignore
+  }
+}
+
+const loadGuestDraft = (): GuestCheckoutDraft | null => {
+  try {
+    const raw = sessionStorage.getItem(GUEST_CHECKOUT_DRAFT_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as GuestCheckoutDraft
+  } catch {
+    return null
+  }
+}
+
+const clearGuestDraft = () => {
+  try {
+    sessionStorage.removeItem(GUEST_CHECKOUT_DRAFT_KEY)
+  } catch {
+    // ignore
+  }
+}
+
+const getPendingGuestData = (): GuestCheckoutDraft | null => {
+  const draft = loadGuestDraft()
+  const line = addressLine.value.trim() || draft?.addressLine?.trim() || ''
+  const lat = latitude.value !== null ? latitude.value : (draft?.latitude ?? null)
+  const lng = longitude.value !== null ? longitude.value : (draft?.longitude ?? null)
+  const aId = areaId.value || (draft?.areaId != null ? String(draft.areaId) : '')
+  const floor = floorNum.value || (draft?.floorNum != null ? String(draft.floorNum) : '')
+  const apt = apartmentNum.value || (draft?.apartmentNum != null ? String(draft.apartmentNum) : '')
+  const day = deliveryDay.value ?? (draft?.deliveryDay ?? null)
+  const slot = selectedSlotId.value || draft?.slotId || ''
+  const n = note.value || draft?.note || ''
+
+  if (line || (lat !== null && lng !== null) || aId) {
+    return {
+      addressLine: line,
+      areaId: aId,
+      latitude: lat,
+      longitude: lng,
+      floorNum: floor,
+      apartmentNum: apt,
+      deliveryDay: day,
+      slotId: slot,
+      note: n,
+    }
+  }
+  return null
+}
+
+const formatErrorMessage = (err: unknown, fallback: string): string => {
+  if (err instanceof ApiError) {
+    if (err.errors && typeof err.errors === 'object') {
+      const messages = Object.values(err.errors).flat().filter(Boolean)
+      if (messages.length > 0) {
+        return messages.join(', ')
+      }
+    }
+    if (err.message && err.message.trim()) {
+      return err.message.trim()
+    }
+  }
+  if (err instanceof Error && err.message && err.message.trim()) {
+    return err.message.trim()
+  }
+  if (typeof err === 'string' && err.trim()) {
+    return err.trim()
+  }
+  return fallback
+}
+
+const extractAddressIdFromResponse = (response: unknown): string | null => {
+  if (!response) return null
+  if (typeof response === 'string' && response.trim()) return response.trim()
+  if (typeof response === 'number') return String(response)
+  if (typeof response === 'object') {
+    const record = response as Record<string, unknown>
+    for (const key of ['id', 'addressId', 'Id', 'AddressId']) {
+      const val = record[key]
+      if (typeof val === 'string' && val.trim()) return val.trim()
+      if (typeof val === 'number') return String(val)
+    }
+    if (record.data) {
+      const inner = extractAddressIdFromResponse(record.data)
+      if (inner) return inner
+    }
+    if (record.result) {
+      const inner = extractAddressIdFromResponse(record.result)
+      if (inner) return inner
+    }
+  }
+  return null
+}
+
+const findMatchingAddress = (
+  list: AddressDto[],
+  line: string,
+  lat: number | null,
+  lng: number | null,
+): AddressDto | null => {
+  const normLine = line.trim().toLowerCase()
+  if (!normLine && lat === null && lng === null) return null
+
+  if (normLine && lat !== null && lng !== null) {
+    const exact = list.find((a) => {
+      const sameLine = a.addressLine.trim().toLowerCase() === normLine
+      const sameCoords =
+        a.latitude !== null &&
+        a.longitude !== null &&
+        Math.abs(a.latitude - lat) < 0.0001 &&
+        Math.abs(a.longitude - lng) < 0.0001
+      return sameLine && sameCoords
+    })
+    if (exact) return exact
+  }
+
+  if (lat !== null && lng !== null) {
+    const coordMatch = list.find(
+      (a) =>
+        a.latitude !== null &&
+        a.longitude !== null &&
+        Math.abs(a.latitude - lat) < 0.0001 &&
+        Math.abs(a.longitude - lng) < 0.0001,
+    )
+    if (coordMatch) return coordMatch
+  }
+
+  if (normLine) {
+    const lineMatch = list.find((a) => a.addressLine.trim().toLowerCase() === normLine)
+    if (lineMatch) return lineMatch
+  }
+
+  return null
+}
+
+watch(
+  [addressLine, areaId, latitude, longitude, floorNum, apartmentNum, deliveryDay, selectedSlotId, note],
+  () => {
+    placementError.value = ''
+    saveGuestDraft()
+  },
+  { deep: true },
+)
+
+watch(selectedAddressId, () => {
   placementError.value = ''
 })
 
@@ -313,7 +488,7 @@ const saveAddress = async () => {
   }
   addressSaving.value = true
   try {
-    await addressRepository.insertAddress({
+    const response = await addressRepository.insertAddress({
       userId: user?.id ?? '',
       addressLine: line,
       latitude: latitude.value,
@@ -324,10 +499,14 @@ const saveAddress = async () => {
     })
     showAddressForm.value = false
     await loadAddresses()
-    const added = addresses.value[addresses.value.length - 1]
-    if (added) await selectAddress(added.id)
-  } catch {
-    addressFormError.value = t('common.networkError')
+    let createdId = extractAddressIdFromResponse(response)
+    if (!createdId) {
+      const match = findMatchingAddress(addresses.value, line, latitude.value, longitude.value)
+      if (match) createdId = match.id
+    }
+    if (createdId) await selectAddress(createdId)
+  } catch (err) {
+    addressFormError.value = formatErrorMessage(err, t('common.networkError'))
   } finally {
     addressSaving.value = false
   }
@@ -496,6 +675,7 @@ watch(
 )
 
 const openAuthForLogin = () => {
+  saveGuestDraft()
   authModalIntent.value = 'login'
   showAuthModal.value = true
 }
@@ -503,6 +683,7 @@ const openAuthForLogin = () => {
 const confirmOrder = async () => {
   if (!canConfirm.value) return
   if (!isAuth.value) {
+    saveGuestDraft()
     authModalIntent.value = 'checkout'
     showAuthModal.value = true
     return
@@ -510,40 +691,72 @@ const confirmOrder = async () => {
   await executeOrderPlacement(selectedAddressId.value)
 }
 
-const onAuthModalSuccess = async () => {
-  showAuthModal.value = false
+const processPendingGuestCheckout = async (pending: GuestCheckoutDraft) => {
+  placementError.value = ''
   placing.value = true
   try {
     // 1. Sync guest cart to server
     await cartService.syncGuestCartToServer()
     await cartService.refresh()
 
-    // 2. Save the guest address to user account if needed
-    const user = authService.user.value
-    await loadAddresses()
-    let targetAddressId = selectedAddressId.value
+    // 2. Restore any form fields
+    if (pending.addressLine && !addressLine.value) addressLine.value = pending.addressLine
+    if (pending.areaId && !areaId.value) areaId.value = String(pending.areaId)
+    if (pending.latitude !== null && pending.latitude !== undefined && latitude.value === null) {
+      latitude.value = pending.latitude
+    }
+    if (pending.longitude !== null && pending.longitude !== undefined && longitude.value === null) {
+      longitude.value = pending.longitude
+    }
+    if (pending.floorNum && !floorNum.value) floorNum.value = String(pending.floorNum)
+    if (pending.apartmentNum && !apartmentNum.value) apartmentNum.value = String(pending.apartmentNum)
+    if (pending.deliveryDay && !deliveryDay.value) deliveryDay.value = pending.deliveryDay
+    if (pending.note && !note.value) note.value = pending.note
 
-    if (!targetAddressId && addressLine.value.trim()) {
-      const existingMatch = addresses.value.find(
-        (a) =>
-          a.addressLine.trim().toLowerCase() === addressLine.value.trim().toLowerCase() &&
-          addressHasLocation(a),
-      )
-      if (existingMatch) {
+    // 3. Ensure slots are loaded if deliveryDay is set
+    if (deliveryDay.value) {
+      await loadSlots(deliveryDay.value)
+      if (pending.slotId && !selectedSlotId.value) {
+        selectedSlotId.value = pending.slotId
+      }
+    }
+
+    // 4. Load addresses
+    await loadAddresses()
+
+    // 5. Look for matching address or insert new
+    let targetAddressId = ''
+    const line = (pending.addressLine || addressLine.value).trim()
+    const targetLat = pending.latitude !== undefined && pending.latitude !== null ? pending.latitude : latitude.value
+    const targetLng = pending.longitude !== undefined && pending.longitude !== null ? pending.longitude : longitude.value
+    const effectiveAreaId = pending.areaId ? String(pending.areaId) : areaId.value
+    const effectiveFloor = pending.floorNum ? String(pending.floorNum) : floorNum.value
+    const effectiveApt = pending.apartmentNum ? String(pending.apartmentNum) : apartmentNum.value
+
+    if (line) {
+      const existingMatch = findMatchingAddress(addresses.value, line, targetLat, targetLng)
+      if (existingMatch && addressHasLocation(existingMatch)) {
         targetAddressId = existingMatch.id
       } else {
-        await addressRepository.insertAddress({
+        const user = authService.user.value
+        const insertResponse = await addressRepository.insertAddress({
           userId: user?.id ?? '',
-          addressLine: addressLine.value.trim(),
-          latitude: latitude.value,
-          longitude: longitude.value,
-          areaId: areaId.value ? Number(areaId.value) : null,
-          floorNum: floorNum.value.trim() === '' ? null : Number(floorNum.value),
-          apartmentNum: apartmentNum.value.trim() === '' ? null : Number(apartmentNum.value),
+          addressLine: line,
+          latitude: targetLat,
+          longitude: targetLng,
+          areaId: effectiveAreaId ? Number(effectiveAreaId) : null,
+          floorNum: effectiveFloor.trim() === '' ? null : Number(effectiveFloor),
+          apartmentNum: effectiveApt.trim() === '' ? null : Number(effectiveApt),
         })
         await loadAddresses()
-        const added = addresses.value[addresses.value.length - 1]
-        if (added) targetAddressId = added.id
+        let createdId = extractAddressIdFromResponse(insertResponse)
+        if (!createdId) {
+          const match = findMatchingAddress(addresses.value, line, targetLat, targetLng)
+          if (match) createdId = match.id
+        }
+        if (createdId) {
+          targetAddressId = createdId
+        }
       }
     }
 
@@ -558,21 +771,44 @@ const onAuthModalSuccess = async () => {
       return
     }
 
-    await executeOrderPlacement(targetAddressId)
-  } catch {
+    // Link the created/matched address and select it
+    await selectAddress(targetAddressId)
+    clearGuestDraft()
+
+    // 6. Check if delivery day and slot are selected and valid; if so, proceed to place order
+    const hasSlot = !!selectedSlot.value
+    if (deliveryDay.value && hasSlot) {
+      await executeOrderPlacement(targetAddressId)
+    } else {
+      placing.value = false
+    }
+  } catch (err) {
+    placementError.value = formatErrorMessage(err, t('common.error'))
     placing.value = false
   }
 }
 
 const onAuthSuccess = async () => {
-  if (authModalIntent.value === 'login') {
-    showAuthModal.value = false
-    await cartService.syncGuestCartToServer()
-    await cartService.refresh()
-    await loadAddresses()
-    return
+  showAuthModal.value = false
+  const pending = getPendingGuestData()
+  if (pending && (pending.addressLine || (pending.latitude !== null && pending.longitude !== null))) {
+    await processPendingGuestCheckout(pending)
+  } else {
+    placing.value = true
+    try {
+      await cartService.syncGuestCartToServer()
+      await cartService.refresh()
+      await loadAddresses()
+      if (!selectedAddressId.value && addresses.value.length > 0) {
+        const located = addresses.value.find(addressHasLocation) ?? addresses.value[0]
+        if (located) void selectAddress(located.id)
+      }
+    } catch (err) {
+      placementError.value = formatErrorMessage(err, t('common.error'))
+    } finally {
+      placing.value = false
+    }
   }
-  await onAuthModalSuccess()
 }
 
 const executeOrderPlacement = async (targetAddressId: string) => {
@@ -611,10 +847,11 @@ const executeOrderPlacement = async (targetAddressId: string) => {
       num_items: itemsCount.value,
     })
     cartService.clear()
+    clearGuestDraft()
     placed.value = true
     window.scrollTo({ top: 0 })
-  } catch {
-    // The HTTP client already surfaces the failure feedback.
+  } catch (err) {
+    placementError.value = formatErrorMessage(err, t('common.error'))
   } finally {
     placing.value = false
   }
@@ -665,9 +902,30 @@ const load = async () => {
 
     if (authService.isAuthenticated) {
       await Promise.all([loadAddresses(), areaPromise])
+      const pending = getPendingGuestData()
+      if (pending) {
+        await processPendingGuestCheckout(pending)
+      } else if (!selectedAddressId.value && addresses.value.length > 0) {
+        const located = addresses.value.find(addressHasLocation) ?? addresses.value[0]
+        if (located) {
+          void selectAddress(located.id)
+        }
+      }
     } else {
       addressesLoading.value = false
       await areaPromise
+      const draft = loadGuestDraft()
+      if (draft) {
+        if (draft.addressLine) addressLine.value = draft.addressLine
+        if (draft.areaId) areaId.value = String(draft.areaId)
+        if (draft.latitude != null) latitude.value = draft.latitude
+        if (draft.longitude != null) longitude.value = draft.longitude
+        if (draft.floorNum) floorNum.value = String(draft.floorNum)
+        if (draft.apartmentNum) apartmentNum.value = String(draft.apartmentNum)
+        if (draft.deliveryDay) deliveryDay.value = draft.deliveryDay
+        if (draft.slotId) selectedSlotId.value = draft.slotId
+        if (draft.note) note.value = draft.note
+      }
     }
   } catch {
     loadError.value = true
@@ -675,6 +933,21 @@ const load = async () => {
     pageLoading.value = false
   }
 }
+
+watch(isAuth, async (authenticated, wasAuthenticated) => {
+  if (authenticated && !wasAuthenticated) {
+    const pending = getPendingGuestData()
+    if (pending) {
+      await processPendingGuestCheckout(pending)
+    } else {
+      await loadAddresses()
+      if (!selectedAddressId.value && addresses.value.length > 0) {
+        const located = addresses.value.find(addressHasLocation) ?? addresses.value[0]
+        if (located) void selectAddress(located.id)
+      }
+    }
+  }
+})
 
 onMounted(load)
 </script>
@@ -1171,6 +1444,13 @@ onMounted(load)
       :is-open="showAuthModal"
       :area-id="areaId ? Number(areaId) : undefined"
       :address-line="addressLine.trim() || undefined"
+      :latitude="latitude"
+      :longitude="longitude"
+      :floor-num="floorNum"
+      :apartment-num="apartmentNum"
+      :delivery-day="deliveryDay"
+      :slot-id="selectedSlotId"
+      :note="note"
       @close="showAuthModal = false"
       @success="onAuthSuccess"
     />

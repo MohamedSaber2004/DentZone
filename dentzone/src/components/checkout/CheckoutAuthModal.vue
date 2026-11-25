@@ -12,6 +12,13 @@ const props = defineProps<{
   isOpen: boolean
   areaId?: number
   addressLine?: string
+  latitude?: number | null
+  longitude?: number | null
+  floorNum?: string
+  apartmentNum?: string
+  deliveryDay?: number | null
+  slotId?: string
+  note?: string
 }>()
 
 const emit = defineEmits<{
@@ -107,10 +114,35 @@ const validateLogin = (): boolean => {
   return valid
 }
 
+const DRAFT_KEY = 'dz_guest_checkout_draft'
+
+const persistGuestDraft = () => {
+  try {
+    const existingRaw = sessionStorage.getItem(DRAFT_KEY)
+    const existing = existingRaw ? (JSON.parse(existingRaw) as Record<string, unknown>) : {}
+    const draft = {
+      ...existing,
+      addressLine: props.addressLine !== undefined ? props.addressLine : (existing.addressLine ?? ''),
+      areaId: props.areaId !== undefined ? (props.areaId != null ? String(props.areaId) : '') : (existing.areaId ?? ''),
+      latitude: props.latitude !== undefined ? props.latitude : (existing.latitude ?? null),
+      longitude: props.longitude !== undefined ? props.longitude : (existing.longitude ?? null),
+      floorNum: props.floorNum !== undefined ? props.floorNum : (existing.floorNum ?? ''),
+      apartmentNum: props.apartmentNum !== undefined ? props.apartmentNum : (existing.apartmentNum ?? ''),
+      deliveryDay: props.deliveryDay !== undefined ? props.deliveryDay : (existing.deliveryDay ?? null),
+      slotId: props.slotId !== undefined ? props.slotId : (existing.slotId ?? ''),
+      note: props.note !== undefined ? props.note : (existing.note ?? ''),
+    }
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+  } catch {
+    // ignore
+  }
+}
+
 const submitLogin = async () => {
   if (!validateLogin() || loginLoading.value) return
   loginLoading.value = true
   loginError.value = ''
+  persistGuestDraft()
   try {
     const result = await authService.login(loginEmail.value.trim(), loginPassword.value)
     if (!result.ok) {
@@ -118,8 +150,8 @@ const submitLogin = async () => {
       return
     }
     emit('success')
-  } catch {
-    loginError.value = t('auth.errInvalidCredentials')
+  } catch (err) {
+    loginError.value = err instanceof Error && err.message ? err.message : t('auth.errInvalidCredentials')
   } finally {
     loginLoading.value = false
   }
@@ -166,6 +198,7 @@ const submitRegister = async () => {
   if (!validateRegister() || regLoading.value) return
   regLoading.value = true
   regError.value = ''
+  persistGuestDraft()
   const registeredEmail = regEmail.value.trim()
   try {
     const result = await authService.register({
@@ -186,8 +219,8 @@ const submitRegister = async () => {
       name: 'verify-otp',
       query: { email: registeredEmail, mode: 'register', redirect: route.fullPath },
     })
-  } catch {
-    regError.value = t('auth.registerError')
+  } catch (err) {
+    regError.value = err instanceof Error && err.message ? err.message : t('auth.registerError')
   } finally {
     regLoading.value = false
   }
