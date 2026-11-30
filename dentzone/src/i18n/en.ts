@@ -546,7 +546,7 @@ export const en: Messages = {
     stepDeliveryTime: 'Delivery time',
     today: 'Today',
     tomorrow: 'Tomorrow',
-    deliveryPolicy: 'Delivery is available every day except Friday, with the last slot ending at 6:00 PM.',
+    deliveryPolicy: 'Delivery is available every day except Friday, with the last slot ending at 8:00 PM.',
     slotsError: 'Could not load delivery times',
     noSlots: 'No time slots available for this day',
     slotNow: 'Now',

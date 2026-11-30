@@ -72,7 +72,7 @@ const slotsError = ref(false)
 const selectedSlotId = ref('')
 
 const FRIDAY = 5
-const CLOSING_MINUTES = 18 * 60
+const CLOSING_MINUTES = 20 * 60
 
 const parseTimeToMinutes = (value: string): number | null => {
   const match = /^(\d{1,2}):(\d{2})/.exec(value ?? '')
