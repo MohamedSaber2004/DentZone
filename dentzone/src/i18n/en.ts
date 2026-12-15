@@ -16,6 +16,8 @@ export const en: Messages = {
     copyErrorDetails: 'Copy error details for support',
     errorDetailsCopied: 'Details copied successfully',
     close: 'Close',
+    retry: 'Retry',
+    search: 'Search',
   },
   nav: {
     home: 'Home',
@@ -24,6 +26,8 @@ export const en: Messages = {
     offers: 'Offers',
     categories: 'Categories',
     vendors: 'Suppliers',
+    more: 'More',
+    articles: 'Articles',
     privacyPolicy: 'Privacy Policy',
     termsConditions: 'Terms & Conditions',
     whitening: 'Whitening',
@@ -720,6 +724,25 @@ export const en: Messages = {
       'Read the terms and conditions for using the DentZone dental supplies store, orders and delivery.',
     refundDescription:
       'Learn about the replacement, return and refund policy for DentZone orders.',
+  },
+  articles: {
+    title: 'Articles & Guides',
+    subtitle: 'Clinical insights, dental supply guides, and industry updates.',
+    searchPlaceholder: 'Search articles…',
+    allTags: 'All',
+    latestTitle: 'Latest Articles',
+    readMore: 'Read more',
+    backToArticles: 'Back to articles',
+    noResults: 'No articles found matching your criteria.',
+    emptyTitle: 'No articles published yet',
+    emptySubtitle: 'Stay tuned — new clinical articles, dental guides, and product insights will be published here soon.',
+    errorLoading: 'Unable to load articles. Please try again.',
+    views: '{count} views',
+    publishedOn: 'Published on {date}',
+    relatedArticles: 'Related Articles',
+    previous: 'Previous',
+    next: 'Next',
+    pageOf: 'Page {page} of {totalPages}',
   },
 }
 

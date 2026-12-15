@@ -12,6 +12,7 @@ import { ApiHomeRepository } from '../data/repositories/api-home.repository'
 import { ApiCartRepository } from '../data/repositories/api-cart.repository'
 import { ApiOrderRepository } from '../data/repositories/api-order.repository'
 import { ApiNotificationRepository } from '../data/repositories/api-notification.repository'
+import { ArticleRepository } from '../data/repositories/article.repository'
 import { FirebaseMessagingService } from '../infrastructure/firebase/firebase-messaging.service'
 import { AuthService } from '../application/auth.service'
 import { CartService } from '../application/cart.service'
@@ -72,6 +73,7 @@ container.register(
   ApiNotificationRepository,
   () => new ApiNotificationRepository(container.resolve<HttpClient>(HttpClient)),
 )
+container.register(ArticleRepository, () => new ArticleRepository(container.resolve<HttpClient>(HttpClient)))
 
 // --- application services ---
 container.register(AuthService, () =>
@@ -121,6 +123,7 @@ export const services = {
   homeRepository: container.resolve<ApiHomeRepository>(ApiHomeRepository),
   orderRepository: container.resolve<ApiOrderRepository>(ApiOrderRepository),
   notificationRepository: container.resolve<ApiNotificationRepository>(ApiNotificationRepository),
+  articleRepository: container.resolve<ArticleRepository>(ArticleRepository),
   firebaseMessagingService: container.resolve<FirebaseMessagingService>(FirebaseMessagingService),
 }
 
@@ -131,5 +134,6 @@ export const addressRepository = services.addressRepository
 export const orderRepository = services.orderRepository
 export const homeRepository = services.homeRepository
 export const notificationRepository = services.notificationRepository
+export const articleRepository = services.articleRepository
 export const firebaseMessagingService = services.firebaseMessagingService
 

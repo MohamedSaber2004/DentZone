@@ -11,9 +11,12 @@ import AppIcon from '../ui/AppIcon.vue'
 const router = useRouter()
 const headerSearch = ref('')
 const userMenuOpen = ref(false)
+const desktopMenuOpen = ref(false)
 const mobileMenuOpen = ref(false)
 const userMenuRef = ref<HTMLElement | null>(null)
 const userMenuButtonRef = ref<HTMLElement | null>(null)
+const desktopMenuRef = ref<HTMLElement | null>(null)
+const desktopMenuButtonRef = ref<HTMLElement | null>(null)
 const mobileMenuRef = ref<HTMLElement | null>(null)
 const mobileMenuButtonRef = ref<HTMLElement | null>(null)
 const avatarImageFailed = ref(false)
@@ -79,12 +82,20 @@ const toggleUserMenu = () => {
   userMenuOpen.value = !userMenuOpen.value
 }
 
+const toggleDesktopMenu = () => {
+  desktopMenuOpen.value = !desktopMenuOpen.value
+}
+
 const toggleMobileMenu = () => {
   mobileMenuOpen.value = !mobileMenuOpen.value
 }
 
 const closeUserMenu = () => {
   userMenuOpen.value = false
+}
+
+const closeDesktopMenu = () => {
+  desktopMenuOpen.value = false
 }
 
 const closeMobileMenu = () => {
@@ -97,6 +108,9 @@ const onClickOutside = (event: MouseEvent) => {
 
   if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(target)) {
     closeUserMenu()
+  }
+  if (desktopMenuOpen.value && desktopMenuRef.value && !desktopMenuRef.value.contains(target)) {
+    closeDesktopMenu()
   }
   if (
     mobileMenuOpen.value &&
@@ -113,10 +127,14 @@ const onEscape = (event: KeyboardEvent) => {
     if (userMenuOpen.value && userMenuButtonRef.value) {
       userMenuButtonRef.value.focus()
     }
+    if (desktopMenuOpen.value && desktopMenuButtonRef.value) {
+      desktopMenuButtonRef.value.focus()
+    }
     if (mobileMenuOpen.value && mobileMenuButtonRef.value) {
       mobileMenuButtonRef.value.focus()
     }
     closeUserMenu()
+    closeDesktopMenu()
     closeMobileMenu()
   }
 }
@@ -124,6 +142,7 @@ const onEscape = (event: KeyboardEvent) => {
 watch(
   () => router.currentRoute.value.fullPath,
   () => {
+    closeDesktopMenu()
     closeMobileMenu()
     closeUserMenu()
   },
@@ -172,62 +191,114 @@ const logout = () => {
       </RouterLink>
 
       <nav class="app-header__nav" :aria-label="t('nav.navigation')">
-        <RouterLink to="/" class="app-header__nav-link" exact-active-class="app-header__nav-link--active">
-          <AppIcon name="home" :size="16" />
-          {{ t('nav.home') }}
-        </RouterLink>
-        <RouterLink
-          to="/products"
-          class="app-header__nav-link"
-          active-class="app-header__nav-link--active"
-        >
-          <AppIcon name="box" :size="16" />
-          {{ t('nav.allProducts') }}
-        </RouterLink>
-        <RouterLink
-          v-if="showOffersLink"
-          to="/offers"
-          class="app-header__nav-link app-header__nav-link--offer"
-          active-class="app-header__nav-link--active"
-        >
-          <AppIcon name="sparkles" :size="16" />
-          {{ t('nav.offers') }}
-        </RouterLink>
-        <RouterLink
-          to="/categories"
-          class="app-header__nav-link"
-          active-class="app-header__nav-link--active"
-        >
-          <AppIcon name="store" :size="16" />
-          {{ t('nav.categories') }}
-        </RouterLink>
-        <RouterLink
-          to="/vendors"
-          class="app-header__nav-link"
-          active-class="app-header__nav-link--active"
-        >
-          <AppIcon name="truck" :size="16" />
-          {{ t('nav.vendors') }}
-        </RouterLink>
-        <RouterLink
-          v-if="isAuthenticated"
-          to="/wishlist"
-          class="app-header__nav-link"
-          active-class="app-header__nav-link--active"
-        >
-          <AppIcon name="heart" :size="16" />
-          {{ t('nav.wishlist') }}
-          <span v-if="wishlistCount > 0" :key="wishlistCount" class="app-header__nav-count">{{ wishlistCount > 99 ? '99+' : wishlistCount }}</span>
-        </RouterLink>
-        <RouterLink
-          v-if="isAuthenticated"
-          to="/orders"
-          class="app-header__nav-link"
-          active-class="app-header__nav-link--active"
-        >
-          <AppIcon name="box" :size="16" />
-          {{ t('nav.myOrders') }}
-        </RouterLink>
+        <div ref="desktopMenuRef" class="app-header__desktop-wrap">
+          <button
+            ref="desktopMenuButtonRef"
+            type="button"
+            class="app-header__nav-link app-header__desktop-menu-btn"
+            :class="{ 'app-header__nav-link--active': desktopMenuOpen }"
+            :aria-label="desktopMenuOpen ? t('nav.closeMenu') : t('nav.toggleMenu')"
+            :aria-expanded="desktopMenuOpen"
+            aria-haspopup="true"
+            aria-controls="desktop-nav-menu"
+            @click.stop="toggleDesktopMenu"
+          >
+            <AppIcon :name="desktopMenuOpen ? 'close' : 'menu'" :size="17" />
+            <span>{{ locale === 'ar' ? 'القائمة' : 'Menu' }}</span>
+          </button>
+          <div
+            v-if="desktopMenuOpen"
+            id="desktop-nav-menu"
+            class="app-header__desktop-menu"
+            role="menu"
+          >
+            <RouterLink
+              to="/"
+              class="app-header__desktop-link"
+              exact-active-class="app-header__desktop-link--active"
+              role="menuitem"
+              @click="closeDesktopMenu"
+            >
+              <AppIcon name="home" :size="16" />
+              {{ t('nav.home') }}
+            </RouterLink>
+            <RouterLink
+              to="/products"
+              class="app-header__desktop-link"
+              active-class="app-header__desktop-link--active"
+              role="menuitem"
+              @click="closeDesktopMenu"
+            >
+              <AppIcon name="box" :size="16" />
+              {{ t('nav.allProducts') }}
+            </RouterLink>
+            <RouterLink
+              v-if="showOffersLink"
+              to="/offers"
+              class="app-header__desktop-link app-header__desktop-link--offer"
+              active-class="app-header__desktop-link--active"
+              role="menuitem"
+              @click="closeDesktopMenu"
+            >
+              <AppIcon name="sparkles" :size="16" />
+              {{ t('nav.offers') }}
+            </RouterLink>
+            <RouterLink
+              to="/categories"
+              class="app-header__desktop-link"
+              active-class="app-header__desktop-link--active"
+              role="menuitem"
+              @click="closeDesktopMenu"
+            >
+              <AppIcon name="store" :size="16" />
+              {{ t('nav.categories') }}
+            </RouterLink>
+            <RouterLink
+              to="/articles"
+              class="app-header__desktop-link"
+              active-class="app-header__desktop-link--active"
+              role="menuitem"
+              @click="closeDesktopMenu"
+            >
+              <AppIcon name="article" :size="16" />
+              {{ t('nav.articles') }}
+            </RouterLink>
+            <RouterLink
+              to="/vendors"
+              class="app-header__desktop-link"
+              active-class="app-header__desktop-link--active"
+              role="menuitem"
+              @click="closeDesktopMenu"
+            >
+              <AppIcon name="truck" :size="16" />
+              {{ t('nav.vendors') }}
+            </RouterLink>
+            <template v-if="isAuthenticated">
+              <div class="app-header__dropdown-divider" />
+              <RouterLink
+                to="/wishlist"
+                class="app-header__desktop-link"
+                active-class="app-header__desktop-link--active"
+                role="menuitem"
+                @click="closeDesktopMenu"
+              >
+                <AppIcon name="heart" :size="16" />
+                {{ t('nav.wishlist') }}
+                <span v-if="wishlistCount > 0" :key="wishlistCount" class="app-header__nav-count">{{ wishlistCount > 99 ? '99+' : wishlistCount }}</span>
+              </RouterLink>
+              <RouterLink
+                to="/orders"
+                class="app-header__desktop-link"
+                active-class="app-header__desktop-link--active"
+                role="menuitem"
+                @click="closeDesktopMenu"
+              >
+                <AppIcon name="box" :size="16" />
+                {{ t('nav.myOrders') }}
+              </RouterLink>
+            </template>
+          </div>
+        </div>
       </nav>
 
       <form class="app-header__search" role="search" @submit.prevent="onHeaderSearch">
@@ -411,6 +482,15 @@ const logout = () => {
         >
           <AppIcon name="truck" :size="17" />
           {{ t('nav.vendors') }}
+        </RouterLink>
+        <RouterLink
+          to="/articles"
+          class="app-header__panel-link"
+          active-class="app-header__nav-link--active"
+          @click="closeMobileMenu"
+        >
+          <AppIcon name="article" :size="17" />
+          {{ t('nav.articles') }}
         </RouterLink>
         <RouterLink
           v-if="isAuthenticated"
@@ -662,14 +742,14 @@ const logout = () => {
 .app-header__search {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.38rem 0.85rem;
+  flex: 1 1 220px;
+  max-width: 440px;
+  gap: 0.5rem;
+  padding: 0.42rem 0.9rem;
   background: var(--dz-surface-soft);
   border: 1px solid var(--dz-border);
   border-radius: var(--dz-radius-full);
-  min-width: 140px;
-  max-width: 240px;
-  flex: 0 1 240px;
+  min-width: 160px;
   transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
 }
 
@@ -1114,9 +1194,9 @@ const logout = () => {
   }
 
   .app-header__search {
-    min-width: 100px;
-    max-width: 150px;
-    flex: 0 1 150px;
+    min-width: 140px;
+    max-width: 380px;
+    flex: 1 1 180px;
   }
 }
 
@@ -1364,5 +1444,79 @@ const logout = () => {
     width: calc(100vw - 1rem);
     inset-inline-end: -0.25rem;
   }
+}
+.app-header__desktop-wrap {
+  position: relative;
+}
+
+.app-header__desktop-menu-btn {
+  background: var(--dz-surface-soft);
+  border: 1px solid var(--dz-border);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--dz-ink);
+}
+
+.app-header__desktop-menu-btn:focus-visible {
+  outline: 2px solid var(--dz-primary);
+  outline-offset: 2px;
+}
+
+.app-header__desktop-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  inset-inline-start: 0;
+  min-width: 280px;
+  background: var(--dz-surface, #ffffff);
+  border: 1px solid var(--dz-border, #e2e8f0);
+  border-radius: var(--dz-radius-lg, 12px);
+  box-shadow: var(--dz-shadow-lg, 0 12px 32px rgba(15, 23, 42, 0.14));
+  padding: 0.5rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  z-index: 60;
+}
+
+.app-header__desktop-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--dz-radius-md, 8px);
+  border-bottom: 1px solid var(--dz-border, #e2e8f0);
+  color: var(--dz-ink-soft);
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.app-header__desktop-link:last-child {
+  border-bottom: none;
+}
+
+.app-header__desktop-link--offer {
+  color: var(--dz-gold-strong);
+  font-weight: 700;
+}
+
+.app-header__desktop-link:hover,
+.app-header__desktop-link:focus-visible {
+  background: var(--dz-surface-soft);
+  color: var(--dz-primary-strong);
+  outline: none;
+}
+
+.app-header__desktop-link:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dz-primary);
+}
+
+.app-header__desktop-link--active {
+  background: var(--dz-primary-faint);
+  color: var(--dz-primary-strong);
+  font-weight: 700;
 }
 </style>

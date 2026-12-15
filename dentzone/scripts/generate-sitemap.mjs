@@ -143,6 +143,36 @@ async function fetchAllProducts() {
   return allProducts
 }
 
+async function fetchAllArticles() {
+  try {
+    console.log('Fetching articles from API...')
+    const res = await fetch(`${API_BASE}/api/Articles?PageSize=100`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : [])
+    console.log(`Fetched ${items.length} articles.`)
+    return items
+  } catch (err) {
+    console.error('Failed to fetch articles:', err.message)
+    return []
+  }
+}
+
+async function fetchArticleTags() {
+  try {
+    console.log('Fetching article tags from API...')
+    const res = await fetch(`${API_BASE}/api/Articles/tags`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    const items = Array.isArray(data) ? data : []
+    console.log(`Fetched ${items.length} article tags.`)
+    return items
+  } catch (err) {
+    console.error('Failed to fetch article tags:', err.message)
+    return []
+  }
+}
+
 function escapeXml(unsafe) {
   return String(unsafe).replace(/[<>&'"]/g, (c) => {
     switch (c) {
@@ -192,6 +222,12 @@ async function buildSitemap() {
     priority: '0.7',
   })
   urls.push({
+    loc: `${SITE_URL}/articles`,
+    lastmod: today,
+    changefreq: 'daily',
+    priority: '0.9',
+  })
+  urls.push({
     loc: `${SITE_URL}/privacy-policy`,
     lastmod: today,
     changefreq: 'monthly',
@@ -238,6 +274,31 @@ async function buildSitemap() {
       lastmod: today,
       changefreq: 'weekly',
       priority: '0.8',
+    })
+  }
+
+  // Articles
+  const articles = await fetchAllArticles()
+  for (const article of articles) {
+    if (!article?.id) continue
+    const lastmod = article.publishedAt ? String(article.publishedAt).split('T')[0] : today
+    urls.push({
+      loc: `${SITE_URL}/articles/${article.id}`,
+      lastmod,
+      changefreq: 'weekly',
+      priority: '0.8',
+    })
+  }
+
+  // Article Tags
+  const tags = await fetchArticleTags()
+  for (const tag of tags) {
+    if (!tag?.slug) continue
+    urls.push({
+      loc: `${SITE_URL}/articles?tag=${encodeURIComponent(tag.slug)}`,
+      lastmod: today,
+      changefreq: 'weekly',
+      priority: '0.7',
     })
   }
 

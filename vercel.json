@@ -1,9 +1,0 @@
-{
-  "redirects": [
-    {
-      "source": "/:match*",
-      "destination": "https://dentzone.shop/:match*",
-      "permanent": true
-    }
-  ]
-}

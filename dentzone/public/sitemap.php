@@ -109,6 +109,7 @@ $urls[] = ['loc' => "$SITE_URL/products", 'lastmod' => $today, 'freq' => 'daily'
 $urls[] = ['loc' => "$SITE_URL/categories", 'lastmod' => $today, 'freq' => 'weekly', 'priority' => '0.9'];
 $urls[] = ['loc' => "$SITE_URL/offers", 'lastmod' => $today, 'freq' => 'daily', 'priority' => '0.8'];
 $urls[] = ['loc' => "$SITE_URL/vendors", 'lastmod' => $today, 'freq' => 'weekly', 'priority' => '0.7'];
+$urls[] = ['loc' => "$SITE_URL/articles", 'lastmod' => $today, 'freq' => 'daily', 'priority' => '0.9'];
 $urls[] = ['loc' => "$SITE_URL/privacy-policy", 'lastmod' => $today, 'freq' => 'monthly', 'priority' => '0.3'];
 $urls[] = ['loc' => "$SITE_URL/terms-and-conditions", 'lastmod' => $today, 'freq' => 'monthly', 'priority' => '0.3'];
 $urls[] = ['loc' => "$SITE_URL/refund-policy", 'lastmod' => $today, 'freq' => 'monthly', 'priority' => '0.3'];
@@ -162,6 +163,42 @@ while ($page <= 35) { // Cap at 3,500 products for performance
         break;
     }
     $page++;
+}
+
+// Fetch Articles
+$articlesData = fetchJson("$API_BASE/api/Articles?PageSize=100");
+$articleItems = [];
+if (is_array($articlesData)) {
+    $articleItems = isset($articlesData['items']) && is_array($articlesData['items']) ? $articlesData['items'] : $articlesData;
+}
+foreach ($articleItems as $article) {
+    $artId = $article['id'] ?? null;
+    if ($artId) {
+        $lastmod = !empty($article['publishedAt']) ? substr((string)$article['publishedAt'], 0, 10) : $today;
+        $urls[] = [
+            'loc' => "$SITE_URL/articles/$artId",
+            'lastmod' => $lastmod,
+            'freq' => 'weekly',
+            'priority' => '0.8'
+        ];
+    }
+}
+
+// Fetch Article Tags
+$articleTags = fetchJson("$API_BASE/api/Articles/tags");
+if (is_array($articleTags)) {
+    foreach ($articleTags as $tag) {
+        $slug = $tag['slug'] ?? null;
+        if ($slug) {
+            $encodedSlug = rawurlencode((string)$slug);
+            $urls[] = [
+                'loc' => "$SITE_URL/articles?tag=$encodedSlug",
+                'lastmod' => $today,
+                'freq' => 'weekly',
+                'priority' => '0.7'
+            ];
+        }
+    }
 }
 
 // Fallback safety: If API was temporarily unreachable, serve existing static or cached sitemap

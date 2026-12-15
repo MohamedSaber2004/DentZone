@@ -14,6 +14,8 @@ export type Messages = {
     copyErrorDetails: string
     errorDetailsCopied: string
     close: string
+    retry: string
+    search: string
   }
   nav: {
     home: string
@@ -22,6 +24,8 @@ export type Messages = {
     offers: string
     categories: string
     vendors: string
+    more: string
+    articles: string
     privacyPolicy: string
     termsConditions: string
     whitening: string
@@ -696,6 +700,25 @@ export type Messages = {
     privacyDescription: string
     termsDescription: string
     refundDescription: string
+  }
+  articles: {
+    title: string
+    subtitle: string
+    searchPlaceholder: string
+    allTags: string
+    latestTitle: string
+    readMore: string
+    backToArticles: string
+    noResults: string
+    emptyTitle: string
+    emptySubtitle: string
+    errorLoading: string
+    views: string
+    publishedOn: string
+    relatedArticles: string
+    previous: string
+    next: string
+    pageOf: string
   }
 }
 

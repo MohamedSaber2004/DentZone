@@ -114,3 +114,10 @@ export const ORDER_ROUTES = {
 export const NOTIFICATION_ROUTES = {
   byUserId: (userId: string) => `${base}/Notifacations/${userId}`,
 } as const
+
+export const ARTICLES = {
+  LIST: `${base}/Articles`,
+  LATEST: `${base}/Articles/latest`,
+  TAGS: `${base}/Articles/tags`,
+  BY_ID: (id: string) => `${base}/Articles/${id}`,
+} as const

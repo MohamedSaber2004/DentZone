@@ -16,6 +16,8 @@ export const ar: Messages = {
     copyErrorDetails: 'نسخ تفاصيل الخطأ للدعم الفني',
     errorDetailsCopied: 'تم نسخ التفاصيل بنجاح',
     close: 'إغلاق',
+    retry: 'إعادة المحاولة',
+    search: 'بحث',
   },
   nav: {
     home: 'الرئيسية',
@@ -24,6 +26,8 @@ export const ar: Messages = {
     offers: 'العروض',
     categories: 'التصنيفات',
     vendors: 'الموردون',
+    more: 'المزيد',
+    articles: 'المقالات',
     privacyPolicy: 'سياسة الخصوصية',
     termsConditions: 'الشروط والأحكام',
     whitening: 'التبييض',
@@ -719,6 +723,25 @@ export const ar: Messages = {
     termsDescription:
       'اقرأ شروط وأحكام استخدام متجر DentZone لمستلزمات الأسنان والطلبات والتوصيل.',
     refundDescription: 'تعرّف على سياسة الاستبدال والاسترجاع والمبالغ المستردة لطلبات DentZone.',
+  },
+  articles: {
+    title: 'المقالات والمدونة الطبية',
+    subtitle: 'مقالات متخصصة، مراجعات لأحدث مستلزمات طب الأسنان، ونصائح عملية للأطباء والعيادات.',
+    searchPlaceholder: 'ابحث في المقالات…',
+    allTags: 'الكل',
+    latestTitle: 'أحدث المقالات',
+    readMore: 'اقرأ المزيد',
+    backToArticles: 'العودة إلى المقالات',
+    noResults: 'لم يتم العثور على مقالات مطابقة لبحثك.',
+    emptyTitle: 'لا توجد مقالات منشورة حالياً',
+    emptySubtitle: 'ترقبوا نشر مقالات سريرية جديدة وأدلة متخصصة في مستلزمات طب الأسنان قريباً.',
+    errorLoading: 'تعذر تحميل المقالات. يرجى المحاولة مرة أخرى.',
+    views: '{count} مشاهدة',
+    publishedOn: 'نُشر في {date}',
+    relatedArticles: 'مقالات ذات صلة',
+    previous: 'السابق',
+    next: 'التالي',
+    pageOf: 'صفحة {page} من {totalPages}',
   },
 }
 

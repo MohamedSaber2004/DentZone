@@ -81,6 +81,18 @@ const router = createRouter({
       meta: { titleKey: 'seo.vendorsTitle', descriptionKey: 'seo.vendorsDescription' },
     },
     {
+      path: '/articles',
+      name: 'articles',
+      component: () => import('../views/ArticlesView.vue'),
+      meta: { titleKey: 'articles.title', descriptionKey: 'articles.subtitle', robots: 'index, follow' },
+    },
+    {
+      path: '/articles/:id',
+      name: 'article-detail',
+      component: () => import('../views/ArticleDetailView.vue'),
+      meta: { titleKey: 'articles.title', descriptionKey: 'articles.subtitle', robots: 'index, follow' },
+    },
+    {
       path: '/categories/:catId',
       name: 'category-inventories',
       component: () => import('../views/CategoryInventoriesView.vue'),
